@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  ADMIN
+  KETUA_TIM
+  AUDITOR
+  AUDITEE
+  PIMPINAN
+}
+
+enum AssignmentType {
+  AUDIT
+  REVIU
+  EVALUASI
+  PEMANTAUAN
+}
+
+enum AssignmentStatus {
+  PERENCANAAN
+  PELAKSANAAN
+  PELAPORAN
+  SELESAI
+}
+
+enum FindingStatus {
+  DRAF
+  DIAJUKAN
+  DIKEMBALIKAN
+  DISETUJUI
+}
+
+enum RiskLevel {
+  RENDAH
+  SEDANG
+  TINGGI
+}
+
+enum RecStatus {
+  BELUM_DITINDAKLANJUTI
+  DALAM_PROSES
+  BELUM_SESUAI
+  SESUAI
+  TIDAK_DAPAT_DITINDAKLANJUTI
+}
+
+model User {
+  id           String             @id @default(cuid())
+  name         String
+  email        String             @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean            @default(true)
+  unitId       String?
+  unit         Unit?              @relation(fields: [unitId], references: [id])
+  memberships  AssignmentMember[]
+  findings     Finding[]          @relation("FindingAuthor")
+  followUps    FollowUp[]
+  logs         AuditLog[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model Unit {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  address     String?
+  users       User[]
+  assignments Assignment[]
+}
+
+model Assignment {
+  id        String             @id @default(cuid())
+  number    String             @unique
+  title     String
+  type      AssignmentType
+  status    AssignmentStatus   @default(PERENCANAAN)
+  period    String
+  startDate DateTime
+  endDate   DateTime
+  unitId    String
+  unit      Unit               @relation(fields: [unitId], references: [id])
+  members   AssignmentMember[]
+  findings  Finding[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+}
+
+model AssignmentMember {
+  assignmentId String
+  userId       String
+  isLeader     Boolean    @default(false)
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  user         User       @relation(fields: [userId], references: [id])
+
+  @@id([assignmentId, userId])
+}
+
+model Finding {
+  id              String           @id @default(cuid())
+  number          String           @unique
+  title           String
+  condition       String           @db.Text
+  criteria        String           @db.Text
+  cause           String           @db.Text
+  effect          String           @db.Text
+  risk            RiskLevel
+  status          FindingStatus    @default(DRAF)
+  reviewNote      String?          @db.Text
+  assignmentId    String
+  assignment      Assignment       @relation(fields: [assignmentId], references: [id])
+  authorId        String
+  author          User             @relation("FindingAuthor", fields: [authorId], references: [id])
+  recommendations Recommendation[]
+  attachments     Attachment[]
+  approvedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([assignmentId, status])
+}
+
+model Recommendation {
+  id          String     @id @default(cuid())
+  text        String     @db.Text
+  pic         String
+  dueDate     DateTime
+  status      RecStatus  @default(BELUM_DITINDAKLANJUTI)
+  closeReason String?    @db.Text
+  findingId   String
+  finding     Finding    @relation(fields: [findingId], references: [id])
+  followUps   FollowUp[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([status, dueDate])
+}
+
+model FollowUp {
+  id               String         @id @default(cuid())
+  response         String         @db.Text
+  auditorNote      String?        @db.Text
+  proposedStatus   RecStatus?
+  recommendationId String
+  recommendation   Recommendation @relation(fields: [recommendationId], references: [id])
+  submittedById    String
+  submittedBy      User           @relation(fields: [submittedById], references: [id])
+  attachments      Attachment[]
+  createdAt        DateTime       @default(now())
+}
+
+model Attachment {
+  id         String    @id @default(cuid())
+  fileName   String
+  fileUrl    String
+  mimeType   String
+  sizeBytes  Int
+  findingId  String?
+  finding    Finding?  @relation(fields: [findingId], references: [id])
+  followUpId String?
+  followUp   FollowUp? @relation(fields: [followUpId], references: [id])
+  uploadedAt DateTime  @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  ipAddress  String?
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated / vendored code
+    "src/generated/**",
+    "src/components/ui/**",
+    "src/hooks/**",
   ]),
 ]);
 
